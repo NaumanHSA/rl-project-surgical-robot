@@ -1,0 +1,10 @@
+# virtual environment (rebuild with: pip install -r requirements.txt)
+.venv/
+# upstream SurRoL clones (re-downloadable; we ship the ported copy in surrol/)
+third_party/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Jupyter notebook outputs
+notebook_runs/

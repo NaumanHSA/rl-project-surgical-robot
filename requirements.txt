@@ -1,0 +1,26 @@
+# Python 3.11. Install with:  pip install -r requirements.txt
+# Versions are exactly those in the project venv (pip freeze, 30 Nov 2026).
+# CPU-only PyTorch wheel (no GPU needed; the bottleneck is PyBullet physics on the CPU):
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# RL code (surgrl/) and simulator (surrol/)
+torch==2.15.0+cpu
+numpy==2.4.6
+pybullet==3.2.7
+gymnasium==1.4.0
+scipy==1.17.1
+pandas==3.1.1
+
+# figures, videos, notebook
+matplotlib==3.11.2
+imageio==2.38.2
+imageio-ffmpeg==0.8.2
+pillow==13.0.0
+nbformat==5.11.1
+nbconvert==7.17.2
+ipykernel==7.4.0
+jupyter==1.1.1
+
+# Optional, not needed for any task we use:
+# opencv-python          # only SurRoL's ECM camera tasks (MisOrient, ActiveTrack) import cv2
+# roboticstoolbox-python  # only Arm.get_jacobian_spatial(), unused; made optional in our port
