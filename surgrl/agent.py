@@ -53,7 +53,7 @@ class GoalActorCritic:
         hidden=(256, 256, 256),
         device='cpu'
     ):
-        """Initializes the GoalActorCritic agent with the specified parameters."""
+        """Initialises the GoalActorCritic agent with the specified parameters."""
 
         assert algo in ('ddpg', 'td3') # check that the algorithm is either DDPG or TD3
         # setting the initial values for the residual learning parameters and the base actor
@@ -74,7 +74,7 @@ class GoalActorCritic:
         # setting the device for the agent (CPU or GPU)
         self.device = torch.device(device)
 
-        # Initializing the actor and critic networks, as well as their target networks
+        # Initialising the actor and critic networks, as well as their target networks
         o, g, a = dims['obs'], dims['goal'], dims['act']
         self.actor = Actor(o, g, a, hidden).to(self.device)
         self.critic = Critic(o, g, a, hidden).to(self.device)
@@ -86,7 +86,7 @@ class GoalActorCritic:
             for prm in net.parameters():
                 prm.requires_grad_(False)
 
-        # Setting up the optimizers for the actor and critic networks
+        # Setting up the optimisers for the actor and critic networks
         self.actor_opt = torch.optim.Adam(self.actor.parameters(), lr=lr_actor)
         self.critic_opt = torch.optim.Adam(self.critic.parameters(), lr=lr_critic)
         self.o_norm, self.g_norm = Normalizer(o), Normalizer(g)
@@ -120,7 +120,7 @@ class GoalActorCritic:
         for prm in self.base_actor.parameters():
             prm.requires_grad_(False)
         dims = self.dims
-        # initializing a new actor network for the residual learning, with its output layer weights and biases set to zero.
+        # initialising a new actor network for the residual learning, with its output layer weights and biases set to zero.
         self.actor = Actor(dims['obs'], dims['goal'], dims['act']).to(self.device)
         last = [m for m in self.actor.net if isinstance(m, torch.nn.Linear)][-1]
         torch.nn.init.zeros_(last.weight)
@@ -166,10 +166,10 @@ class GoalActorCritic:
         )
 
     def update(self, batch, demo_batch=None):
-        """THis is the main training step for the agent where one gradient step on the critic and (every policy_delay steps) on the actor.
+        """This is the main training step for the agent where one gradient step on the critic and (every policy_delay steps) on the actor.
 
         The critic is updated using the TD target computed from the next state and the target networks, 
-        while the actor is updated to maximize the expected Q-value of its actions.
+        while the actor is updated to maximise the expected Q-value of its actions.
         Returns a dictionary with the critic loss, actor loss (if updated), and the mean Q-value for logging purposes.
         """
         # Convert the batch of transitions into tensors for processing
@@ -195,9 +195,10 @@ class GoalActorCritic:
                 q_next = self.critic_targ.q1_only(x_next, a_next)
             # Compute the TD target for the critic update, clamping it to the feasible return range
             y = (r + self.gamma * q_next).clamp(-self.clip_return, 0.0)
-        
-        q1, q2 = self.critic(x, a) # compute the current Q-values using the critic networks
-        # Compute the critic loss as the mean squared error between the predicted Q-values and the TD target and do backpropagation to update the critic networks
+
+        # Compute the current Q-values using the critic networks
+        q1, q2 = self.critic(x, a)
+        # Compute the critic loss as the mean squared error between the predicted Q-values and the TD target and do backpropagation to update the critic networks.
         critic_loss = F.mse_loss(q1, y) + (F.mse_loss(q2, y) if self.algo == 'td3' else 0.0)
         self.critic_opt.zero_grad(set_to_none=True)
         critic_loss.backward()
@@ -250,7 +251,7 @@ class GoalActorCritic:
 
         Critic: The usual TD update on (HER-relabelled) demo transitions, so that RL starts with a critic that has already 
         seen what the expert's actions lead to.
-        Actor: Plain behaviour cloning, i.e. supervised regression onto the expert's action (cf. DAPG's BC pre-training, Rajeswaran et al., 2018).
+        Actor: Plain behaviour cloning, i.e. supervised regression onto the expert's action (cf. DAPG's BC pretraining, Rajeswaran et al., 2018).
         In the final method this copying actor then becomes the frozen base policy (enable_residual).
         """
         x, x_next, a, r = self._tensors(demo_batch)
@@ -264,6 +265,8 @@ class GoalActorCritic:
             else:
                 q_next = self.critic_targ.q1_only(x_next, a_next)
             y = (r + self.gamma * q_next).clamp(-self.clip_return, 0.0)
+
+        # Compute the current Q-values using the critic networks
         q1, q2 = self.critic(x, a)
         critic_loss = F.mse_loss(q1, y) + (F.mse_loss(q2, y) if self.algo == 'td3' else 0.0)
         self.critic_opt.zero_grad(set_to_none=True)
