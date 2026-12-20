@@ -71,7 +71,7 @@ class GoalActorCritic:
         self.action_l2 = action_l2
         self.q_scale = q_scale  # alpha in the residual actor loss
 
-        # setting the device for the agent (CPU or GPU)
+        # the device the networks run on (the CPU in all our runs)
         self.device = torch.device(device)
 
         # Initializing the actor and critic networks, as well as their target networks

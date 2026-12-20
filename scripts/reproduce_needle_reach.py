@@ -9,7 +9,7 @@ We can use the script from the repository folder:
 
 Each run is one process on one CPU core, and --workers runs several at the same time. Its output goes to logs/NeedleReach_<tag>_seed<k>.log and its results to results/NeedleReach/<tag>/seed<k>/. 
 
-Time on one core, per seed: DDPG about 35 min, DDPG + HER 20 min, TD3 10 min, TD3 + HER 7 min. (Tested on Intel Ultra 7 265K, RTX 5080)
+Time on one core of an Intel Core Ultra 7 265K, per seed: DDPG about 35 min, DDPG + HER 20 min, TD3 10 min, TD3 + HER 7 min.
 """
 
 

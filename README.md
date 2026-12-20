@@ -12,7 +12,7 @@ We look at four tasks from SurRoL. They get harder from left to right:
 |---|---|---|
 | **NeedleReach** | Move the tip of its tool to a target point above a needle | Done |
 | **NeedlePick** | Pick up a needle and carry it to a target point (the red ball) | Done |
-| **GauzeRetrieve** | Pick up a piece of gauze and carry it to a target point | Planned |
+| **GauzeRetrieve** | Pick up a piece of gauze and carry it to a target point | First try only (future work) |
 | **PegTransfer** | Lift a peg off one post and place it on another post | Planned |
 
 This README covers the two finished tasks.
@@ -103,10 +103,11 @@ practice never picks up the needle, so even HER has nothing useful to learn from
 
 - **RL raised success from 46% to 95%**, and made the three seeds agree closely.
 - **RL found a faster way than the expert.** The expert waits until everything is lined up almost perfectly
-  and closes the jaw at about step 30. Our robot closes it at about step 17, so the needle spends 27 steps away
-  from the target instead of 39.
-- **The robot copes better with shaky movements.** We added random noise of 0.05 to every action. The best
-  copying-only robot dropped from 94% to 37%, while the RL robot kept 90% (one robot each, in the notebook).
+  and closes the jaw at about step 31. Our robot closes it at about step 18 (medians over the 300 exam episodes),
+  so the needle spends 27 steps away from the target instead of 39.
+- **The robot copes better with shaky movements.** We added random noise (standard deviation 0.05) to every
+  action and ran the 100 exam episodes again. The best copying-only robot (clock + decay, see below) dropped
+  from 91% to 39%, while the final method kept 86% (means over the 3 seeds; saved in `results/report/noise/`).
   The RL robot practised with noise, so it learned to recover; the copying robot only ever saw perfect
   demonstrations.
 
@@ -141,9 +142,12 @@ surgrl/                 our RL code, written from scratch in PyTorch
 surrol/                 the SurRoL simulator, ported to Python 3.11 and Gymnasium (MIT licence)
 needle_reach.ipynb      NeedleReach, step by step
 needle_pick.ipynb       NeedlePick, step by step, from the first failure to the final method
-results/                trained robots, learning curves and exam results for both tasks
+results/                trained robots, learning curves and exam results, one folder per task
+  report/               simulator tests the report figures need (noise test, exam outcomes, rendered scenes, ...)
+  difficulty/           random actions and the scripted expert on all four tasks
 scripts/                scripts that rebuild results/ and the figures
 figures/                figures used in this README
+assets/                 report figures (assets/figures/) and the agent demo video
 ```
 
 The notebooks import all algorithms from `surgrl/`, so they run the same code as the scripts. Their own
@@ -151,7 +155,7 @@ training runs are saved in `notebook_runs/`, which is not part of the repository
 
 ## How to run it
 
-You need Python 3.11. No GPU is needed: the physics simulation runs on the CPU and is the slow part.
+You need Python 3.11. Everything runs on the CPU; the physics simulation is the slow part.
 
 ```bash
 pip install -r requirements.txt
@@ -164,11 +168,13 @@ Runs that already exist in `results/` are skipped, so a stopped script can be st
 python scripts/reproduce_needle_reach.py --workers 4                    # 4 methods x 3 seeds
 python scripts/reproduce_needle_pick.py --workers 4                     # final method, baselines and experiments
 python scripts/reproduce_needle_pick.py --workers 4 --no-experiments    # final method and baselines only
+python scripts/reproduce_gauze_retrieve.py --workers 4                  # first try at GauzeRetrieve (future work)
 python scripts/make_figures.py                                          # redraw the README figures
+python scripts/make_report_figures.py                                   # redraw the report figures in assets/figures/
 ```
 
-`--workers` is the number of runs trained at the same time. On our machine one NeedleReach run took about
-7 minutes and one run of the final NeedlePick method about 17 minutes.
+`--workers` is the number of runs trained at the same time. On one core of an Intel Core Ultra 7 265K, one
+TD3 + HER run on NeedleReach took about 7 minutes and one run of the final NeedlePick method about 17 minutes.
 
 **Train one robot with the final method:**
 

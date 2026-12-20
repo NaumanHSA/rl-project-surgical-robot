@@ -10,7 +10,7 @@ PORT: changes made for this project (marked `PORT:` below):
   2. Seeding: the SurRoL tasks draw object/goal positions from the *global* NumPy RNG,
      so reset(seed=...) seeds that RNG to make episodes reproducible.
   3. The EGL renderer plugin is optional (falls back to PyBullet's CPU TinyRenderer),
-     so the environment runs headless on machines without a GPU.
+     so the environment runs headless, without a display or graphics driver.
   4. Rendering returns RGB arrays through the Gymnasium `render_mode` attribute.
 The physics, robot, task and reward logic are unchanged.
 """
@@ -42,7 +42,7 @@ class SurRoLEnv(gym.Env):
             self.cid = p.connect(p.GUI)
         else:
             self.cid = p.connect(p.DIRECT)
-            # PORT: the EGL plugin needs a GPU driver; fall back to TinyRenderer silently.
+            # PORT: the EGL plugin needs a graphics driver; fall back to TinyRenderer silently.
             spec = importlib.util.find_spec('eglRenderer')
             if spec is not None and render_mode == 'rgb_array':
                 try:

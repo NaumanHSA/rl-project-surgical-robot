@@ -16,7 +16,7 @@ logs/NeedlePick_<tag>_seed<k>.log and its results to results/NeedlePick/<tag>/se
 
 Runs that are already finished (model_final.pt exists) are skipped, so the script can be stopped and started again; delete a run's folder to train it again. 
 
-Time on one core, per seed: final method about 17 min, pure RL 7 min, copying 3 min; experiments about 45 min (Tested on Intel Ultra 7 265K, RTX 5080). All 21 runs take about 3.5 hours on one core, or about 1 hour with --workers 4.
+Time on one core of an Intel Core Ultra 7 265K, per seed: final method about 17 min, pure RL 7 min, copying 3 min; experiments about 45 min. All 27 runs (9 methods x 3 seeds) take about 3.5 hours on one core, or about 1 hour with --workers 4.
 """
 
 import argparse
