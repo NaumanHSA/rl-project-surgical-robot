@@ -1,0 +1,14 @@
+task,results_folder,method,demos,env_steps,warmup_updates,updates,val_episodes,run_min,seed0_min,seed1_min,seed2_min,seed3_min,seed4_min,total_min
+NeedleReach,TD3+HER,TD3 + HER,0,15000,0,12000,10,6.8,6.77,6.8,6.8,6.75,6.86,33.98
+NeedleReach,DDPG+HER,DDPG + HER,0,15000,0,12000,10,7.13,19.49,19.58,12.85,7.15,7.1,66.17
+NeedleReach,TD3,TD3,0,15000,0,12000,10,5.91,10.58,10.1,10.17,6.02,5.81,42.68
+NeedleReach,DDPG,DDPG,0,15000,0,12000,10,6.36,32.04,33.7,32.6,6.37,6.34,111.06
+NeedlePick,TD3+HER+Demo100+WarmUp+Residual0.2+Ramp,Final method,100,30000,10000,24000,40,19.55,19.9,20.07,20.13,19.81,19.29,99.2
+NeedlePick,BC-100demos+Clock+LRDecay,Copying + clock + decay,100,0,0,20000,10,2.81,3.36,3.52,3.38,2.96,2.65,15.87
+NeedlePick,BC-100demos+Clock,Copying + clock,100,0,0,20000,10,2.88,3.53,3.56,3.47,2.95,2.81,16.31
+NeedlePick,BC-100demos+LRDecay,Copying + decay,100,0,0,20000,10,2.87,3.56,3.57,3.58,3.01,2.74,16.45
+NeedlePick,BC-100demos,Copying only,100,0,0,20000,20,3.95,3.79,3.87,4.03,4.11,3.79,19.6
+NeedlePick,TD3+HER+Demo100+WarmUp+Residual0.2+Ramp+Clock,Final method + clock,100,30000,10000,24000,40,20.08,20.24,20.19,20.2,19.35,20.81,100.79
+NeedlePick,TD3+HER+Demo100+QF-BC+WarmUp,TD3 + HER + Q-filter,100,20000,5000,16000,10,10.85,11.11,11.31,11.13,11.12,10.59,55.25
+NeedlePick,DDPG+HER+Demo100+QF-BC,DDPG + HER + Q-filter,100,20000,0,16000,10,9.76,10.38,10.45,10.08,9.98,9.55,50.43
+NeedlePick,TD3+HER,RL only (TD3 + HER),0,20000,0,16000,10,7.09,7.26,7.18,7.36,7.24,6.94,35.99
