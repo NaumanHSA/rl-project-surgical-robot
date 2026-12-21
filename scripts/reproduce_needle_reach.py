@@ -1,4 +1,4 @@
-"""This module implements the reproduction of the NeedleReach in results/NeedleReach/ which is every NeedleReach run (3 seeds each), then the final exam.
+"""This module implements the reproduction of the NeedleReach in results/NeedleReach/ which is every NeedleReach run (5 seeds each), then the final exam.
 
 The runs compare DDPG and TD3, each with and without Hindsight Experience Replay (HER), for 15,000 steps.
 
@@ -9,7 +9,7 @@ We can use the script from the repository folder:
 
 Each run is one process on one CPU core, and --workers runs several at the same time. Its output goes to logs/NeedleReach_<tag>_seed<k>.log and its results to results/NeedleReach/<tag>/seed<k>/. 
 
-Time on one core of an Intel Core Ultra 7 265K, per seed: DDPG about 35 min, DDPG + HER 20 min, TD3 10 min, TD3 + HER 7 min.
+Time on one core of an Intel Core Ultra 7 265K, per seed: about 6 to 7 min for each method. All 20 runs (4 methods x 5 seeds) take about 2 hours on one core. The final exam then takes about 20 min.
 """
 
 
@@ -37,7 +37,7 @@ EXAM = ('surgrl.evaluate', ['final', '--env', ENV])
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--workers', type=int, default=1, help='runs at the same time, one CPU core each')
-    p.add_argument('--seeds', type=int, nargs='+', default=[0, 1, 2])
+    p.add_argument('--seeds', type=int, nargs='+', default=[0, 1, 2, 3, 4])
     p.add_argument('--no-exam', action='store_true', help='train only, without the final exam')
     p.add_argument('--dry-run', action='store_true', help='print the commands, run nothing')
     a = p.parse_args(argv)

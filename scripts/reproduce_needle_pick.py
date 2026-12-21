@@ -1,4 +1,4 @@
-"""This script reproduces the results in results/NeedlePick/: every NeedlePick run (3 seeds each), then the final exam.
+"""This script reproduces the results in results/NeedlePick/: every NeedlePick run (5 seeds each), then the final exam.
 
 To reproduce all the results, we need the following runs:
     the final method    copy the expert, then improve with a growing residual RL correction (surgrl.train)
@@ -16,7 +16,7 @@ logs/NeedlePick_<tag>_seed<k>.log and its results to results/NeedlePick/<tag>/se
 
 Runs that are already finished (model_final.pt exists) are skipped, so the script can be stopped and started again; delete a run's folder to train it again. 
 
-Time on one core of an Intel Core Ultra 7 265K, per seed: final method about 17 min, pure RL 7 min, copying 3 min; experiments about 45 min. All 27 runs (9 methods x 3 seeds) take about 3.5 hours on one core, or about 1 hour with --workers 4.
+Time on one core of an Intel Core Ultra 7 265K, per seed: final method about 20 min, pure RL 7 min, copying 4 min; experiments about 50 min. All 45 runs (9 methods x 5 seeds) take about 7 hours on one core, or about 2 hours with --workers 4. The final exam then takes about 45 min.
 """
 
 import argparse
@@ -70,7 +70,7 @@ EXAM = ('surgrl.experiments.evaluate', ['final', '--env', ENV])
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--workers', type=int, default=1, help='runs at the same time, one CPU core each')
-    p.add_argument('--seeds', type=int, nargs='+', default=[0, 1, 2])
+    p.add_argument('--seeds', type=int, nargs='+', default=[0, 1, 2, 3, 4])
     p.add_argument('--no-experiments', action='store_true', help='only the final method and its baselines')
     p.add_argument('--no-exam', action='store_true', help='train only, without the final exam')
     p.add_argument('--dry-run', action='store_true', help='print the commands, run nothing')
