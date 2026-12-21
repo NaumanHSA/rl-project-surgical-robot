@@ -1,7 +1,7 @@
 """Make the README figures from the result files in results/.
 
 Usage (from the repository folder):
-    python scripts/make_figures.py
+    python scripts/make_readme_figures.py
 
 Writes:
     figures/tasks.png                      the two tasks: simulator render of a start state (red sphere = goal)
@@ -25,9 +25,18 @@ from surgrl.viz import load_progress  # noqa: E402
 FIG_DIR = os.path.join(ROOT, 'figures')
 BLUE, GREEN, ORANGE, PURPLE, GREY = '#2a78d6', '#1baf7a', '#eb6834', '#4a3aa7', '#8c8c8c'
 FINAL = 'TD3+HER+Demo100+WarmUp+Residual0.2+Ramp'
-plt.rcParams.update({'font.size': 11, 'axes.titlesize': 12, 'axes.titleweight': 'bold', 'axes.spines.top': False,
-                     'axes.spines.right': False, 'axes.grid': True, 'grid.alpha': 0.25, 'savefig.dpi': 160,
-                     'savefig.bbox': 'tight', 'legend.frameon': False})
+plt.rcParams.update({
+    'font.size': 11, 
+    'axes.titlesize': 12,
+     'axes.titleweight': 'bold',
+     'axes.spines.top': False,
+    'axes.spines.right': False,
+    'axes.grid': True,
+    'grid.alpha': 0.25,
+    'savefig.dpi': 160,
+    'savefig.bbox': 'tight',
+    'legend.frameon': False
+})
 
 
 def save(fig, name):
@@ -49,7 +58,7 @@ def needle_reach_learning():
         ax.plot(x, piv.mean(axis=1), color=color, linestyle=style, linewidth=2, label=label)
     ax.set(title='NeedleReach: the robot only learns with HER', xlabel='Training steps (thousands)',
            ylabel='Success on 10 test goals (%)', ylim=(-3, 103), xlim=(0, 15))
-    ax.legend(loc='center right', title='Mean of 3 seeds (band: lowest to highest seed)', title_fontsize=9)
+    ax.legend(loc='center right', title='Mean of 5 seeds (band: lowest to highest seed)', title_fontsize=9)
     save(fig, 'needle_reach_learning.png')
 
 
@@ -88,7 +97,7 @@ def needle_pick_exam():
     ax.set_yticks(ticks, labels)
     ax.get_yticklabels()[0].set_fontweight('bold')
     ax.invert_yaxis()
-    ax.set(xlim=(0, 112), xlabel='Success in the final exam (%): 100 new episodes per robot, mean of 3 seeds',
+    ax.set(xlim=(0, 112), xlabel='Success in the final exam (%): 100 new episodes per robot, mean of 5 seeds',
            title='NeedlePick final exam: our method and its baselines (top), other methods we tried (bottom)')
     ax.grid(axis='y', visible=False)
     handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in colors.values()]
@@ -105,7 +114,7 @@ def needle_pick_final_method():
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(7.5, 5.4), sharex=True, height_ratios=[2.3, 1])
     for seed in piv.columns:
         top.plot(x, piv[seed], color=BLUE, alpha=0.35, linewidth=1, label='one seed' if seed == piv.columns[0] else None)
-    top.plot(x, piv.mean(axis=1), color=BLUE, linewidth=2.5, marker='o', markersize=4, label='mean of 3 seeds')
+    top.plot(x, piv.mean(axis=1), color=BLUE, linewidth=2.5, marker='o', markersize=4, label='mean of 5 seeds')
     top.set(title='NeedlePick: the final method practising with RL', ylabel='Success on 40 test episodes (%)',
             ylim=(0, 102))
     top.legend(loc='lower right')
