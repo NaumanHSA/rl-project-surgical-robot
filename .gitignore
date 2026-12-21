@@ -8,3 +8,5 @@ __pycache__/
 
 # Jupyter notebook outputs
 notebook_runs/
+logs/
+runs/

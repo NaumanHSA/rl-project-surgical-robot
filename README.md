@@ -1,182 +1,63 @@
 # Teaching a Surgical Robot with Reinforcement Learning
 
-This project teaches a simulated surgical robot to do simple surgical training tasks by trial and error.
-The robot is a model of the da Vinci Research Kit, simulated in [SurRoL](https://github.com/med-air/SurRoL),
-an open-source simulator built on the PyBullet physics engine.
+We train RL agents on two sparse-reward tasks from [SurRoL](https://github.com/med-air/SurRoL), a PyBullet simulator of the da Vinci Research Kit. In **NeedleReach** the tool tip has to reach a target. In **NeedlePick** the robot has to grasp a needle and carry it to a target. Our RL code is in `surgrl/` and uses PyTorch. The method and analysis are in the report.
 
-We look at four tasks from SurRoL. They get harder from left to right:
+![NeedleReach and NeedlePick](figures/tasks.png)
 
-![The four SurRoL tasks](figures/tasks.png)
+## Results
 
-| Task | What the robot has to do | Status |
-|---|---|---|
-| **NeedleReach** | Move the tip of its tool to a target point above a needle | Done |
-| **NeedlePick** | Pick up a needle and carry it to a target point (the red ball) | Done |
-| **GauzeRetrieve** | Pick up a piece of gauze and carry it to a target point | First try only (future work) |
-| **PegTransfer** | Lift a peg off one post and place it on another post | Planned |
+Each trained agent is tested on 100 held-out episodes without exploration noise. An episode is a success if the goal is within 5 mm of the target at the last step. The numbers are means over 3 training seeds, from `results/<Task>/final_eval.csv`.
 
-This README covers the two finished tasks.
+| Task | Method | Success | Per seed |
+|---|---|---|---|
+| NeedleReach | DDPG / TD3 without HER | 0% | 0, 0, 0 |
+| NeedleReach | DDPG + HER | 100% | 100, 100, 100 |
+| NeedleReach | TD3 + HER | 100% | 100, 100, 100 |
+| NeedlePick | TD3 + HER (pure RL) | 0% | 0, 0, 0 |
+| NeedlePick | Behaviour cloning, 100 demos | 58% | 50, 66, 59 |
+| NeedlePick | **Final method:** BC warm-up + residual TD3 + HER | **95%** | 95, 95, 96 |
+| both | Random policy / scripted expert | 0–1% / 100% | N/A |
 
-## Words used in this README
+The other NeedlePick methods we tried (a clock input, learning-rate decay, and a Q-filter) are in the same CSV and in the report.
 
-- **Reinforcement learning (RL).** The robot tries actions, gets a score, and slowly learns which actions
-  lead to a good score. Nobody tells it the right action.
-- **Episode.** One attempt at the task. Every episode is 50 steps long. At each step the robot moves its tool a
-  little, turns it, and opens or closes its jaw.
-- **Reward.** The score for one step: 0 if the task is done at that step, otherwise -1. The robot gets no hint
-  about whether it is getting closer, which makes learning hard.
-- **Actor and critic.** The two neural networks the robot learns with. The *actor* decides what to do.
-  The *critic* estimates how good an action is, and the actor learns to pick actions that the critic rates highly.
-- **DDPG and TD3.** Two standard RL methods that use an actor and a critic. TD3 is an improved version of
-  DDPG that is less likely to overestimate how good an action is.
-- **HER (Hindsight Experience Replay).** A trick for learning from failure. When the robot misses the target,
-  we also store the attempt as if the place it actually reached had been the target. A failed attempt then
-  still teaches the robot how to reach *some* point.
-- **Expert demonstrations.** SurRoL includes a scripted expert: a fixed set of rules that solves each task
-  (for NeedlePick: move above the needle, go down, close the jaw, lift, carry). We record 100 of its episodes.
-- **Behaviour cloning (copying).** Ordinary supervised learning: show the actor what the expert saw, and train
-  it to give the same action as the expert. No reward and no practice.
+## Setup
 
-## How we measure success
-
-An episode is a **success** if, at its last step, the goal is within 5 mm of the target:
-the tool tip in NeedleReach, the needle in NeedlePick.
-
-Every method is trained 3 times, with 3 different random seeds. After training, each robot sits a **final exam** of
-100 new episodes. The exam episodes are never used during training. During the exam the robot does not
-explore; it always takes the action it thinks is best. The tables show the average over the 3 seeds.
-
-We also report **steps away**: how many of the 50 steps the goal was *not* at the target. Lower means the
-robot finished the task sooner and stayed there.
-
-## NeedleReach: practice alone is enough, but only with HER
-
-The robot has to move its tool tip to a random point in space. We trained four methods for 15,000 steps each:
-DDPG and TD3, each with and without HER.
-
-![NeedleReach learning curves](figures/needle_reach_learning.png)
-
-| Method | Exam success | Steps away (of 50) |
-|---|---|---|
-| DDPG without HER | 0% | 50 |
-| TD3 without HER | 0% | 50 |
-| DDPG + HER | **100%** | 5.4 |
-| TD3 + HER | **100%** | 5.4 |
-| Random actions (for comparison) | 1% | 50 |
-| Scripted expert (for comparison) | 100% | 18.9 |
-
-- **HER makes the difference.** Without it, the robot almost never reaches the target by chance, so every
-  reward is -1 and there is nothing to learn from. With HER, both methods solve the task within 4,000 steps.
-- **The trained robot is faster than the expert.** It reaches the target in about 5 steps; the scripted expert
-  needs about 19.
-
-## NeedlePick: copy the expert first, then improve with RL
-
-Picking up a needle is much harder. The robot must line up with the needle and close its jaw at the right
-moment, and the needle only moves once it is grasped. The NeedleReach method (TD3 + HER) gets **0%** here: random
-practice never picks up the needle, so even HER has nothing useful to learn from.
-
-### Our final method
-
-1. **Record** 100 expert demonstrations.
-2. **Copy.** Train the actor to copy the expert for 10,000 updates. At the same time the critic learns how good
-   the expert's actions are.
-3. **Freeze** the copying actor, so practice can no longer change it.
-4. **Learn a correction on top.** A second actor learns a small correction that is added to the frozen
-   actor's action. At the start the correction is exactly zero, so the robot behaves like the copy.
-   This idea is called residual reinforcement learning.
-5. **Let the correction grow.** At first the correction can change an action by at most 0.01 (a full
-   movement is 1). Over the first 15,000 practice steps this limit grows to 0.2. Early on the critic is still
-   inaccurate, so its mistakes can do little harm. Once it has seen real practice, it gets more freedom.
-6. **Practise** for 30,000 steps with TD3 + HER. To explore, the robot adds a little random noise to its
-   actions, but it never takes completely random actions. Each training batch also mixes in some expert data,
-   so the robot keeps seeing successful grasps.
-
-![NeedlePick learning curve of the final method](figures/needle_pick_final_method.png)
-
-| Robot | Exam success (per seed) | Steps away (of 50) |
-|---|---|---|
-| Copying only (behaviour cloning) | 58% (50, 66, 59) | 43.6 |
-| Final method, after copying, before any RL | 46% (51, 82, 5) | 45.2 |
-| **Final method, after RL** | **95% (95, 95, 96)** | **27.2** |
-| Scripted expert (for comparison) | 100% | 39.0 |
-
-- **RL raised success from 46% to 95%**, and made the three seeds agree closely.
-- **RL found a faster way than the expert.** The expert waits until everything is lined up almost perfectly
-  and closes the jaw at about step 31. Our robot closes it at about step 18 (medians over the 300 exam episodes),
-  so the needle spends 27 steps away from the target instead of 39.
-- **The robot copes better with shaky movements.** We added random noise (standard deviation 0.05) to every
-  action and ran the 100 exam episodes again. The best copying-only robot (clock + decay, see below) dropped
-  from 91% to 39%, while the final method kept 86% (means over the 3 seeds; saved in `results/report/noise/`).
-  The RL robot practised with noise, so it learned to recover; the copying robot only ever saw perfect
-  demonstrations.
-
-### What else we tried
-
-![NeedlePick final exam for every method](figures/needle_pick_exam.png)
-
-| Idea | Exam success | What happened |
-|---|---|---|
-| Give the robot a **clock** (how much of the episode has passed) | Copying: 58% to 84% | The expert waits above the needle, then closes the jaw. Without a clock, both moments look the same to the robot. |
-| **Learning-rate decay** (smaller and smaller updates near the end of training) | Copying: 58% to 78% | The result no longer depends on where training happens to stop. |
-| Clock and decay together | Copying: 91% | The best robot that only copies. |
-| Keep copying while practising, but only where the critic rates the expert's action higher (**Q-filter**), with TD3 or DDPG | 0% to 11% | Practice used many completely random actions, which spoiled the precise grasp the robot had copied. |
-| Final method **with the clock** | 44% instead of 95% | The robot sticks to the expert's slow timetable, and RL makes it worse. |
-
-The clock and learning-rate decay help a robot that only copies, but they do not help RL, so the final method
-does not use them. Their code lives in `surgrl/experiments/`.
-
-## Repository layout
-
-```
-surgrl/                 our RL code, written from scratch in PyTorch
-  agent.py              actor-critic agent (DDPG, TD3, residual correction)
-  networks.py           actor and critic networks
-  replay.py             replay buffer with HER
-  normalizer.py         input normalisation
-  envs.py               creates the SurRoL tasks as Gymnasium environments
-  train.py              training (command line)
-  evaluate.py           final exam, noise tests, trajectories and videos (command line)
-  stats.py, viz.py      statistics and plotting helpers
-  experiments/          methods we tried that did not make it into the final method
-surrol/                 the SurRoL simulator, ported to Python 3.11 and Gymnasium (MIT licence)
-needle_reach.ipynb      NeedleReach, step by step
-needle_pick.ipynb       NeedlePick, step by step, from the first failure to the final method
-results/                trained robots, learning curves and exam results, one folder per task
-  report/               simulator tests the report figures need (noise test, exam outcomes, rendered scenes, ...)
-  difficulty/           random actions and the scripted expert on all four tasks
-scripts/                scripts that rebuild results/ and the figures
-figures/                figures used in this README
-assets/                 report figures (assets/figures/) and the agent demo video
-```
-
-The notebooks import all algorithms from `surgrl/`, so they run the same code as the scripts. Their own
-training runs are saved in `notebook_runs/`, which is not part of the repository.
-
-## How to run it
-
-You need Python 3.11. Everything runs on the CPU; the physics simulation is the slow part.
+Python 3.11, CPU only.
 
 ```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**Rebuild all results.** Each script trains every method of its task with 3 seeds, then runs the final exam.
-Runs that already exist in `results/` are skipped, so a stopped script can be started again.
+Run everything below from the repository root with the venv active.
+
+## Reproducing the results
+
+The trained models are committed in `results/`, so you can either re-test them or retrain from scratch.
+
+**Re-test the saved models.** This needs no training and overwrites `final_eval.csv`.
 
 ```bash
-python scripts/reproduce_needle_reach.py --workers 4                    # 4 methods x 3 seeds
-python scripts/reproduce_needle_pick.py --workers 4                     # final method, baselines and experiments
-python scripts/reproduce_needle_pick.py --workers 4 --no-experiments    # final method and baselines only
-python scripts/reproduce_gauze_retrieve.py --workers 4                  # first try at GauzeRetrieve (future work)
-python scripts/make_figures.py                                          # redraw the README figures
-python scripts/make_report_figures.py                                   # redraw the report figures in assets/figures/
+python -m surgrl.evaluate final --env NeedleReach-v0
+python -m surgrl.experiments.evaluate final --env NeedlePick-v0   # also loads the clock variants
+python scripts/make_figures.py                                    # task renders + plots from results/
 ```
 
-`--workers` is the number of runs trained at the same time. On one core of an Intel Core Ultra 7 265K, one
-TD3 + HER run on NeedleReach took about 7 minutes and one run of the final NeedlePick method about 17 minutes.
+The re-test is not bit-for-bit identical to the committed CSV, even with the same models and episode seeds. When we re-ran NeedleReach, every success rate matched, but the final distances in some failed episodes changed. NeedlePick involves grasping contacts, so its per-seed success rates may move slightly.
 
-**Train one robot with the final method:**
+**Retrain from scratch.** Each script trains every method on seeds 0, 1, and 2, then tests them. Runs that already have a `model_final.pt` are skipped, so delete a run's folder to retrain it. `--workers N` trains N runs in parallel, one core each. `--dry-run` prints the commands without running them.
+
+```bash
+python scripts/reproduce_needle_reach.py --workers 4                    # DDPG and TD3, with and without HER
+python scripts/reproduce_needle_pick.py --workers 4 --no-experiments    # final method + baselines
+python scripts/reproduce_needle_pick.py --workers 4                     # + the other methods we tried
+python scripts/make_figures.py
+```
+
+On one core, one seed takes about 7 minutes for TD3 + HER on NeedleReach, 33 minutes for DDPG, 3 minutes for behaviour cloning, and 17 minutes for the final NeedlePick method (not counting its BC warm-up). These times are from `wall_time` in each `progress.csv`. Console output goes to `logs/`.
+
+**Train one agent with the final method:**
 
 ```bash
 python -m surgrl.train --env NeedlePick-v0 --algo td3 --her --demos 100 --pretrain 10000 \
@@ -184,10 +65,60 @@ python -m surgrl.train --env NeedlePick-v0 --algo td3 --her --demos 100 --pretra
     --eval-every 2500 --eval-episodes 40 --seed 0 --out runs/final_seed0
 ```
 
-It prints the success on 40 test episodes every 2,500 steps, and saves the robot and its learning curve in
-`runs/final_seed0/`. Without `--out` it saves to `results/` and replaces the saved run with the same seed.
+Without `--out`, the run goes to `results/<Task>/<tag>/seed<k>/` and replaces the committed run.
 
-## Credits
+**Robustness test and video** of a trained agent:
 
-The simulator in `surrol/` is SurRoL by Med-AIR@CUHK, released under the MIT licence
-(see `surrol/LICENSE_SurRoL`). We ported it to Python 3.11 and Gymnasium. All RL code in `surgrl/` is our own.
+```bash
+python -m surgrl.evaluate robust --env NeedlePick-v0 --tags TD3+HER+Demo100+WarmUp+Residual0.2+Ramp
+python -m surgrl.evaluate video  --env NeedlePick-v0 --tag  TD3+HER+Demo100+WarmUp+Residual0.2+Ramp
+```
+
+The robustness test writes `results/<Task>/robustness.csv`. The video command writes `videos/<Task>_before_after.mp4` and saves sampled frames to `figures/frames/`.
+
+## Notebooks
+
+`needle_reach.ipynb` and `needle_pick.ipynb` go through each task step by step, from the first failed attempt to the final method. Start Jupyter from the repository root with the venv active, so the notebooks use the venv's packages and can import `surgrl/`:
+
+```bash
+source .venv/bin/activate
+jupyter notebook
+```
+
+In VS Code, select `.venv/bin/python` as the kernel instead. To run a notebook top to bottom without opening it:
+
+```bash
+jupyter nbconvert --to notebook --execute --inplace needle_pick.ipynb
+```
+
+The notebooks train their own shorter runs into `notebook_runs/`, which is git-ignored. `needle_pick.ipynb` also loads the committed runs from `results/`, and it includes a full 30,000-step run of the final method, so running it top to bottom takes a while.
+
+## Repository layout
+
+```
+surgrl/               our RL code: agent (DDPG/TD3/residual), networks, HER replay, training, evaluation
+  experiments/        methods that did not make the final version (clock, LR decay, Q-filter)
+surrol/               SurRoL simulator, ported to Python 3.11 + Gymnasium (MIT licence)
+scripts/              reproduce_*.py (train + test) and make_figures.py
+results/              trained models, learning curves (progress.csv), and test results (final_eval.csv)
+needle_reach.ipynb    NeedleReach walkthrough
+needle_pick.ipynb     NeedlePick walkthrough
+figures/              plots made by scripts/make_figures.py
+assets/               report figures and the agent demo video (agent_demo.mp4)
+```
+
+## Third-party code
+
+**SurRoL** (`surrol/`), copyright (c) 2021 Med-AIR@CUHK, MIT licence (`surrol/LICENSE_SurRoL`), from <https://github.com/med-air/SurRoL> at commit `a903fa6`.
+
+> J. Xu, B. Li, B. Lu, Y.-H. Liu, Q. Dou, and P.-A. Heng, "SurRoL: An Open-source Reinforcement Learning Centered and dVRK Compatible Platform for Surgical Robot Learning", IROS 2021. [arXiv:2108.13035](https://arxiv.org/abs/2108.13035)
+
+SurRoL provides the whole environment: the dVRK robot models, the task scenes and physics, the observations and sparse reward, the 5 mm success check, and a scripted expert. We use the expert to record the 100 demonstrations and as the upper baseline. `surgrl/envs.py` imports `surrol.gym` to register the tasks and creates them with `gymnasium.make`. Beyond that, our code only calls `compute_reward` (for HER relabelling), `distance_threshold`, and the expert's `get_oracle_action`.
+
+We changed 4 files so that SurRoL runs on Python 3.11 and Gymnasium instead of Python 3.7 and gym 0.15. Each change is marked with a `PORT:` comment. `gym/surrol_env.py`, `gym/surrol_goalenv.py`, and `gym/__init__.py` move to the Gymnasium API. `gym/surrol_env.py` also seeds NumPy's random generator on `reset(seed=...)` so episodes are reproducible, and falls back to PyBullet's CPU renderer when EGL isn't available. `robots/arm.py` makes `roboticstoolbox` optional. Only the camera-arm (ECM) tasks need it, and ours use the instrument arm (PSM), so we don't install it. All other files are the same as upstream.
+
+SurRoL itself includes `utils/pybullet_utils.py` from [decentralized-multiarm](https://github.com/columbia-robovision/decentralized-multiarm) and dVRK meshes adapted from [AMBF](https://github.com/WPI-AIM/ambf).
+
+**Our code.** We wrote everything in `surgrl/`, `scripts/`, and the notebooks ourselves, implementing DDPG, TD3, HER, behaviour cloning, the Q-filter, TD3+BC, and residual RL from their papers. The papers are cited in the report and in the docstrings of the modules that implement them.
+
+**Python packages** (pinned in `requirements.txt`): PyTorch, NumPy, PyBullet, Gymnasium, SciPy, pandas, Matplotlib, imageio, Pillow, and Jupyter.

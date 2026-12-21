@@ -10,7 +10,7 @@ https://github.com/jhu-dvrk/dvrk-ros/blob/7b3d48ca164755ccfc88028e15baa9fbf7aa13
 from typing import Union
 import numpy as np
 import pybullet as p
-# PORT: roboticstoolbox is optional; it is only needed for get_jacobian_spatial(), which no task uses.
+# PORT: roboticstoolbox is optional; only the ECM camera arm needs it (get_jacobian_spatial).
 try:
     import roboticstoolbox as rtb
 except ImportError:  # pragma: no cover

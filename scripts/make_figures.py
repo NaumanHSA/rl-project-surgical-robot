@@ -4,6 +4,7 @@ Usage (from the repository folder):
     python scripts/make_figures.py
 
 Writes:
+    figures/tasks.png                      the two tasks: simulator render of a start state (red sphere = goal)
     figures/needle_reach_learning.png      NeedleReach: success while learning, with and without HER
     figures/needle_pick_exam.png           NeedlePick: final exam of every method
     figures/needle_pick_final_method.png   NeedlePick: the final method while it practises with RL
@@ -115,7 +116,26 @@ def needle_pick_final_method():
     save(fig, 'needle_pick_final_method.png')
 
 
+def tasks():
+    from surgrl.envs import make_env
+    titles = {"NeedleReach-v0": "NeedleReach: move the tip to the goal", "NeedlePick-v0": "NeedlePick: carry the needle to the goal"}
+
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8))
+    for ax, (env_id, title) in zip(axes, titles.items()):
+        env = make_env(env_id)
+        env.reset(seed=0)
+        ax.imshow(env.unwrapped.render(640, 480)[60:420, 110:560])
+
+        env.close()
+        ax.set_title(title)
+        ax.axis("off")
+
+    fig.suptitle("The two SurRoL tasks (start state; the red sphere is the goal)")
+    save(fig, "tasks.png")
+
+
 if __name__ == '__main__':
+    tasks()
     needle_reach_learning()
     needle_pick_exam()
     needle_pick_final_method()
