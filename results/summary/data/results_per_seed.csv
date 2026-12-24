@@ -19,8 +19,8 @@ NeedleReach,DDPG,DDPG,1,0.0,50.0
 NeedleReach,DDPG,DDPG,2,0.0,49.99
 NeedleReach,DDPG,DDPG,3,0.0,50.0
 NeedleReach,DDPG,DDPG,4,0.0,50.0
-NeedleReach,Random actions,,,1.0,49.99
-NeedleReach,Scripted expert,,,100.0,18.86
+NeedleReach,Scripted expert,,0,100.0,18.86
+NeedleReach,Random actions,,0,1.0,49.99
 NeedlePick,Final method,TD3+HER+Demo100+WarmUp+Residual0.2+Ramp,0,95.0,26.97
 NeedlePick,Final method,TD3+HER+Demo100+WarmUp+Residual0.2+Ramp,1,95.0,27.54
 NeedlePick,Final method,TD3+HER+Demo100+WarmUp+Residual0.2+Ramp,2,96.0,27.15
@@ -48,7 +48,7 @@ NeedlePick,Copying only,BC-100demos,3,85.0,39.53
 NeedlePick,Copying only,BC-100demos,4,43.0,44.54
 NeedlePick,Final method + clock,TD3+HER+Demo100+WarmUp+Residual0.2+Ramp+Clock,0,33.0,46.86
 NeedlePick,Final method + clock,TD3+HER+Demo100+WarmUp+Residual0.2+Ramp+Clock,1,41.0,45.86
-NeedlePick,Final method + clock,TD3+HER+Demo100+WarmUp+Residual0.2+Ramp+Clock,2,58.0,44.18
+NeedlePick,Final method + clock,TD3+HER+Demo100+WarmUp+Residual0.2+Ramp+Clock,2,57.99999999999999,44.18
 NeedlePick,Final method + clock,TD3+HER+Demo100+WarmUp+Residual0.2+Ramp+Clock,3,51.0,44.08
 NeedlePick,Final method + clock,TD3+HER+Demo100+WarmUp+Residual0.2+Ramp+Clock,4,62.0,43.31
 NeedlePick,TD3 + HER + Q-filter,TD3+HER+Demo100+QF-BC+WarmUp,0,21.0,45.94
@@ -66,10 +66,5 @@ NeedlePick,RL only (TD3 + HER),TD3+HER,1,0.0,50.0
 NeedlePick,RL only (TD3 + HER),TD3+HER,2,0.0,50.0
 NeedlePick,RL only (TD3 + HER),TD3+HER,3,0.0,50.0
 NeedlePick,RL only (TD3 + HER),TD3+HER,4,0.0,50.0
-NeedlePick,Random actions,,,0.0,50.0
-NeedlePick,Scripted expert,,,100.0,38.97
-NeedlePick,"Final method, before RL",TD3+HER+Demo100+WarmUp+Residual0.2+Ramp (model_warmup.pt),0,51.0,44.35
-NeedlePick,"Final method, before RL",TD3+HER+Demo100+WarmUp+Residual0.2+Ramp (model_warmup.pt),1,82.0,41.54
-NeedlePick,"Final method, before RL",TD3+HER+Demo100+WarmUp+Residual0.2+Ramp (model_warmup.pt),2,5.0,49.59
-NeedlePick,"Final method, before RL",TD3+HER+Demo100+WarmUp+Residual0.2+Ramp (model_warmup.pt),3,87.0,40.76
-NeedlePick,"Final method, before RL",TD3+HER+Demo100+WarmUp+Residual0.2+Ramp (model_warmup.pt),4,65.0,43.32
+NeedlePick,Scripted expert,,0,100.0,38.97
+NeedlePick,Random actions,,0,0.0,50.0

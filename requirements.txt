@@ -1,4 +1,4 @@
-# Python 3.11. Install with 
+# Python 3.11. Install with
 #   $ pip install -r requirements.txt
 # Versions are exactly those in the project venv (pip freeze, 30 Nov 2026).
 # CPU-only PyTorch wheel (everything runs on the CPU; the slow part is the PyBullet physics):
@@ -22,4 +22,5 @@ nbconvert==7.17.2
 ipykernel==7.4.0
 jupyter==1.1.1
 
-###########################################
+# tests (python -m pytest)
+pytest==9.2.0

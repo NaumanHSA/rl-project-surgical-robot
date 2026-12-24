@@ -1,0 +1,25 @@
+task,method,results_folder,seed,success_percent,steps_away
+NeedlePick,No ramp (beta 0.2 from the start),NoRamp,0,92.0,28.79
+NeedlePick,No ramp (beta 0.2 from the start),NoRamp,1,91.0,29.23
+NeedlePick,No ramp (beta 0.2 from the start),NoRamp,2,92.0,29.13
+NeedlePick,beta grows to 0.1,Beta0.1,0,87.0,34.73
+NeedlePick,beta grows to 0.1,Beta0.1,1,92.0,32.13
+NeedlePick,beta grows to 0.1,Beta0.1,2,76.0,37.06
+NeedlePick,beta grows to 0.4,Beta0.4,0,93.0,23.72
+NeedlePick,beta grows to 0.4,Beta0.4,1,83.0,27.79
+NeedlePick,beta grows to 0.4,Beta0.4,2,86.0,26.6
+NeedlePick,No HER,NoHER,0,79.0,35.6
+NeedlePick,No HER,NoHER,1,74.0,34.44
+NeedlePick,No HER,NoHER,2,80.0,36.5
+NeedlePick,DDPG instead of TD3,DDPG,0,64.0,33.55
+NeedlePick,DDPG instead of TD3,DDPG,1,61.0,34.19
+NeedlePick,DDPG instead of TD3,DDPG,2,79.0,29.7
+NeedlePick,Training noise 0.2 + 30% random actions,TrainNoise,0,1.0,49.59
+NeedlePick,Training noise 0.2 + 30% random actions,TrainNoise,1,2.0,49.57
+NeedlePick,Training noise 0.2 + 30% random actions,TrainNoise,2,17.0,46.41
+NeedlePick,25 demonstrations,Demos25,0,81.0,33.82
+NeedlePick,25 demonstrations,Demos25,1,77.0,33.95
+NeedlePick,25 demonstrations,Demos25,2,83.0,34.8
+NeedlePick,50 demonstrations,Demos50,0,94.0,29.67
+NeedlePick,50 demonstrations,Demos50,1,92.0,28.5
+NeedlePick,50 demonstrations,Demos50,2,89.0,30.14

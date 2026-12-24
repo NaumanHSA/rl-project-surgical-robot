@@ -26,7 +26,7 @@ FIG_DIR = os.path.join(ROOT, 'figures')
 BLUE, GREEN, ORANGE, PURPLE, GREY = '#2a78d6', '#1baf7a', '#eb6834', '#4a3aa7', '#8c8c8c'
 FINAL = 'TD3+HER+Demo100+WarmUp+Residual0.2+Ramp'
 plt.rcParams.update({
-    'font.size': 11, 
+    'font.size': 11,
     'axes.titlesize': 12,
      'axes.titleweight': 'bold',
      'axes.spines.top': False,
@@ -40,6 +40,12 @@ plt.rcParams.update({
 
 
 def save(fig, name):
+    """Save a figure in figures/ and close it.
+
+    Args:
+        fig: The figure.
+        name: File name, e.g. 'tasks.png'.
+    """
     os.makedirs(FIG_DIR, exist_ok=True)
     fig.savefig(os.path.join(FIG_DIR, name))
     plt.close(fig)
@@ -47,6 +53,7 @@ def save(fig, name):
 
 
 def needle_reach_learning():
+    """NeedleReach: success during training of the four methods, mean over seeds with the range shaded."""
     runs = load_progress('NeedleReach')
     fig, ax = plt.subplots(figsize=(7.5, 4.2))
     styles = {'TD3+HER': ('TD3 + HER', BLUE, '-'), 'DDPG+HER': ('DDPG + HER', PURPLE, '-'),
@@ -63,6 +70,7 @@ def needle_reach_learning():
 
 
 def needle_pick_exam():
+    """NeedlePick: final-exam success of every method, one dot per seed."""
     rows = [  # tag, label, kind; None starts the second group
         (FINAL, 'Final method: copy, then a growing RL correction', 'Copying + RL'),
         ('BC-100demos', 'Copying only (behaviour cloning)', 'Copying only'),
@@ -108,26 +116,31 @@ def needle_pick_exam():
 
 
 def needle_pick_final_method():
+    """NeedlePick: success of the final method while it practises with RL, and the size of the correction."""
     runs = load_progress('NeedlePick')
     piv = runs[runs.tag == FINAL].pivot_table(index='env_steps', columns='seed', values='eval_success') * 100
     x = piv.index / 1000
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(7.5, 5.4), sharex=True, height_ratios=[2.3, 1])
     for seed in piv.columns:
-        top.plot(x, piv[seed], color=BLUE, alpha=0.35, linewidth=1, label='one seed' if seed == piv.columns[0] else None)
+        top.plot(x, piv[seed], color=BLUE, alpha=0.35, linewidth=1,
+                 label='one seed' if seed == piv.columns[0] else None)
     top.plot(x, piv.mean(axis=1), color=BLUE, linewidth=2.5, marker='o', markersize=4, label='mean of 5 seeds')
     top.set(title='NeedlePick: the final method practising with RL', ylabel='Success on 40 test episodes (%)',
             ylim=(0, 102))
     top.legend(loc='lower right')
     steps = pd.Series(range(0, 30001, 250)) / 1000
     bottom.plot(steps, 0.01 + 0.19 * (steps / 15).clip(upper=1), color=BLUE, linewidth=2)
-    bottom.set(ylabel='RL correction\nsize (beta)', xlabel='Practice steps with RL (thousands); step 0 is right after copying', ylim=(0, 0.22), xlim=(0, 30))
+    bottom.set(ylabel='RL correction\nsize (beta)',
+               xlabel='Practice steps with RL (thousands); step 0 is right after copying', ylim=(0, 0.22), xlim=(0, 30))
     fig.align_ylabels()
     save(fig, 'needle_pick_final_method.png')
 
 
 def tasks():
+    """The two tasks: a picture of each simulator at the start of an episode (red ball = goal)."""
     from surgrl.envs import make_env
-    titles = {"NeedleReach-v0": "NeedleReach: move the tip to the goal", "NeedlePick-v0": "NeedlePick: carry the needle to the goal"}
+    titles = {'NeedleReach-v0': 'NeedleReach: move the tip to the goal',
+              'NeedlePick-v0': 'NeedlePick: carry the needle to the goal'}
 
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.8))
     for ax, (env_id, title) in zip(axes, titles.items()):
