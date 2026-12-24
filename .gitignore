@@ -12,6 +12,7 @@ __pycache__/
 notebook_runs/
 logs/
 runs/
+
 # written in make_video_agent for clip to clip generation
 videos/
 figures/frames/

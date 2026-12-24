@@ -15,8 +15,8 @@ We teach it two tasks from SurRoL. The second one is much harder than the first:
 
 Two more SurRoL tasks are left for [future work](#future-work).
 
-The video [assets/agent_demo.mp4](assets/agent_demo.mp4) (one minute) shows the robots before and after learning, on test scenes
-they never saw in training.
+The videos [assets/NeedlePick_learning.mp4](assets/NeedlePick_learning.mp4) (29 seconds) and  [assets/NeedleaReach_learning.mp4](assets/NeedleReach_learning.mp4) (23 seconds) show the robots before and after learning, on test scenes
+they never saw in training for the NeedlePick and NeedleReach tasks, in NeedlePick the agent's actions after performing Warm-up are also  displayed.
 
 ## Words used in this README
 
@@ -222,14 +222,14 @@ Runs that already exist in `results/` are skipped, so a stopped script can be st
 delete its folder first. `--dry-run` prints the commands without running them.
 
 ```bash
-python scripts/reproduce_needle_reach.py --workers 4                    # 4 methods x 5 seeds
-python scripts/reproduce_needle_pick.py --workers 4                     # final method, baselines and experiments
-python scripts/reproduce_needle_pick.py --workers 4 --no-experiments    # final method and baselines only
-python scripts/reproduce_ablations.py --workers 4                       # 8 ablations x 3 seeds, then their exam
-python scripts/make_readme_figures.py                                   # redraw the README figures
-python scripts/make_report_figures.py                                   # redraw the report figures in assets/report/figures/
-python scripts/make_results_summary.py                                  # rewrite results/summary/
-python scripts/make_agent_video.py --workers 4                         # record the robots again and rebuild assets/agent_demo.mp4
+python scripts/reproduce_needle_reach.py --workers 4                 # 4 methods x 5 seeds
+python scripts/reproduce_needle_pick.py --workers 4                  # final method, baselines and experiments
+python scripts/reproduce_needle_pick.py --workers 4 --no-experiments # final method and baselines only
+python scripts/reproduce_ablations.py --workers 4                    # 8 ablations x 3 seeds, then their exam
+python scripts/make_readme_figures.py                                # redraw the README figures
+python scripts/make_report_figures.py                                # redraw the report figures in assets/report/figures/
+python scripts/make_results_summary.py                               # rewrite results/summary/
+python scripts/make_agent_video.py --task NeedlePick --workers 4     # record robot and rebuild assets/NeedlePick_learning.mp4
 ```
 
 `--workers` is the number of runs trained at the same time. On one core of an Intel Core Ultra 7 265K, one
