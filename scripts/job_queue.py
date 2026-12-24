@@ -7,7 +7,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def run_queue(jobs, workers):
-    """Run (name, command, log file) jobs, at most `workers` at a time. Returns the names of the failed jobs."""
+    """ Run (name, command, log file) jobs, at most `workers` at a time. Returns the names of the failed jobs. """
     env = dict(os.environ, OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', PYTHONUNBUFFERED='1')
     queue, running, failed = list(jobs), [], []
     while queue or running:
