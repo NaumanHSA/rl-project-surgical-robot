@@ -1,7 +1,6 @@
-"""This module contains the QFilterAgent and TD3BCAgent classes, which implement alternative actor losses for learning 
-from expert demonstrations in reinforcement learning tasks. 
+"""QFilterAgent and TD3BCAgent: other actor losses for learning from expert demonstrations.
 
-These agents extend the GoalActorCritic class and modify the actor_loss method to incorporate demonstration data in different ways.
+Both extend GoalActorCritic and change only its actor_loss method, so the demonstrations are used in different ways.
 """
 
 import torch
@@ -10,14 +9,37 @@ from surgrl.agent import GoalActorCritic
 
 
 class QFilterAgent(GoalActorCritic):
-    """An agent that uses a Q-filter to selectively apply behavioral cloning loss on demonstration data."""
+    """An agent that uses a Q-filter to selectively apply the behaviour cloning loss on demonstration data.
+
+    The actor copies the expert's action only where the critic rates it above the actor's own (Nair et al., 2018).
+
+    Args:
+        dims: Sizes of the spaces, a dict with keys 'obs', 'goal' and 'act'.
+        lambda_bc: Weight of the filtered copying term.
+        **kwargs: Passed on to GoalActorCritic.
+
+    Attributes:
+        lambda_bc (float): Weight of the filtered copying term.
+    """
+
     log_fields = ('bc_loss', 'qfilter_frac')
 
     def __init__(self, dims, lambda_bc=8.0, **kwargs):
+        """Build the agent (the arguments are described above)."""
         super().__init__(dims, **kwargs)
         self.lambda_bc = lambda_bc
 
     def actor_loss(self, x, a, n_demo):
+        """TD3 actor loss plus lambda_bc times the Q-filtered copying loss on the demo rows.
+
+        Args:
+            x: Normalised observation and goal, the last n_demo rows from the demonstrations.
+            a: Actions taken, same rows.
+            n_demo: Number of demonstration rows at the end of the batch.
+
+        Returns:
+            A tuple (loss, dict with bc_loss and qfilter_frac, the share of demo actions that passed the filter).
+        """
         if self.base_actor is not None or n_demo == 0:
             return super().actor_loss(x, a, n_demo)
         loss, pi, q_pi = self._q_actor_loss(x)
@@ -30,10 +52,24 @@ class QFilterAgent(GoalActorCritic):
 
 
 class TD3BCAgent(GoalActorCritic):
-    """We implement an agent that combines TD3 actor loss with behavioral cloning loss on demonstration data."""
+    """An agent that combines the TD3 actor loss with an always-on copying loss (Fujimoto and Gu, 2021).
+
+    The Q term is rescaled by alpha / mean|Q| (alpha is ``q_scale``) so the two terms stay of similar size.
+    """
+
     log_fields = ('bc_loss', 'qfilter_frac')
 
     def actor_loss(self, x, a, n_demo):
+        """Rescaled Q term plus the copying loss on the demo rows.
+
+        Args:
+            x: Normalised observation and goal, the last n_demo rows from the demonstrations.
+            a: Actions taken, same rows.
+            n_demo: Number of demonstration rows at the end of the batch.
+
+        Returns:
+            A tuple (loss, dict with bc_loss, qfilter_frac (always 1) and q_weight).
+        """
         if self.base_actor is not None or n_demo == 0:
             return super().actor_loss(x, a, n_demo)
         _, pi, q_pi = self._q_actor_loss(x)

@@ -1,5 +1,4 @@
-"""
-Make the figures for the report from the saved runs in results/.
+r"""Make the figures for the report from the saved runs in results/.
 
     python scripts/make_report_figures.py                # -> assets/report/figures/<name>.pdf and .png
     python scripts/make_report_figures.py --only 09 11   # only some figures, by number
@@ -9,7 +8,7 @@ robot gets in every test scene, the tip-to-ball distance on NeedleReach, and som
 these once from the saved robots (one simulator per process, several processes at a time) and keeps them in
 assets/report/. Pass --fresh to run them again.
 
-Every figure is 5.5 inches wide, the text width of the report template, so include it with width=\\textwidth and the
+Every figure is 5.5 inches wide, the text width of the report template, so include it with width=\textwidth and the
 fonts keep their size (6-7 pt).
 """
 
@@ -33,6 +32,7 @@ TEST_EPISODES = 100
 FINAL = 'TD3+HER+Demo100+WarmUp+Residual0.2+Ramp'
 COPY, BEST_COPY = 'BC-100demos', 'BC-100demos+Clock+LRDecay'
 TASKS = ('NeedleReach', 'NeedlePick')
+ALL_TASKS = TASKS + ('GauzeRetrieve', 'PegTransfer')  # the last two are future work: pictures and difficulty only
 ACTION_NOISE = (0.025, 0.05, 0.1, 0.2)   # standard deviation; actions lie in [-1, 1]
 OBS_NOISE_MM = (0.5, 1.0, 2.0, 4.0)      # standard deviation in millimetres, added to the robot's sensor readings
 
@@ -52,6 +52,11 @@ EXAM_TAG = {'copy': COPY, 'best_copy': BEST_COPY, 'after_rl': FINAL, 'trained': 
 # ---------------------------------------------------------------------------------------------------------------
 
 def sim_imports():
+    """Import the simulator side of the project, only in the processes that need it.
+
+    Returns:
+        A tuple (env_dims, make_env, TEST_SEED0, make_policy, run_episodes, load_run).
+    """
     import torch
     torch.set_num_threads(1)
     from surgrl.envs import env_dims, make_env
@@ -64,7 +69,8 @@ def policy_for(task, label, seed, env, obs_noise=0.0, act_noise=0.0):
     """(environment, policy) for a robot. The environment gets the clock added if the robot was trained with it."""
     _, _, _, make_policy, _, load_run = sim_imports()
     if label in ('random', 'expert'):
-        return env, make_policy('random' if label == 'random' else 'oracle', env, obs_noise=obs_noise, act_noise=act_noise)
+        kind = 'random' if label == 'random' else 'oracle'
+        return env, make_policy(kind, env, obs_noise=obs_noise, act_noise=act_noise)
     tag, model = ROBOTS[label]
     run_env, agent, _ = load_run(os.path.join('results', task, tag, f'seed{seed}'), env, model)
     return run_env, make_policy('agent', run_env, agent, obs_noise=obs_noise, act_noise=act_noise)
@@ -93,7 +99,9 @@ def job_scene(task):
 
 def job_demo(task):
     """One test scene, every robot side by side: its last picture and its distance to the ball at every step.
-    For the final NeedlePick robot, also four pictures along the way (start, jaw closes, carrying, end)."""
+
+    For the final NeedlePick robot, also four pictures along the way (start, jaw closes, carrying, end).
+    """
     from PIL import Image
     _, make_env, TEST_SEED0, _, _, _ = sim_imports()
     env = make_env(f'{task}-v0')
@@ -134,6 +142,33 @@ def job_demo(task):
     env.close()
     with open(os.path.join(DATA, 'demo', f'{task}.json'), 'w') as f:
         json.dump(out, f)
+
+
+def job_difficulty(task):
+    """How close random actions and the scripted expert get to the goal: 100 episodes each (seeds 30,000+)."""
+    _, make_env, *_ = sim_imports()
+    env = make_env(f'{task}-v0')
+    thr = env.unwrapped.distance_threshold
+    rows, rng = [], np.random.default_rng(0)
+    for policy in ('random', 'expert'):
+        for i in range(TEST_EPISODES):
+            obs, _ = env.reset(seed=30_000 + i)
+            d0 = np.linalg.norm(obs['achieved_goal'] - obs['desired_goal'])
+            dmin, first, info = d0, np.nan, {}
+            for t in range(env.spec.max_episode_steps):
+                if policy == 'random':
+                    a = rng.uniform(-1, 1, 5)
+                else:
+                    a = np.clip(env.unwrapped.get_oracle_action(obs), -1, 1)
+                obs, _, _, _, info = env.step(a)
+                dmin = min(dmin, np.linalg.norm(obs['achieved_goal'] - obs['desired_goal']))
+                if np.isnan(first) and info['is_success']:
+                    first = t + 1
+            rows.append(dict(task=task, policy=policy, episode=i, initial_dist=d0, min_dist=dmin,
+                             min_dist_over_thr=dmin / thr, final_success=float(info['is_success']),
+                             steps_to_success=first, threshold=thr))
+    env.close()
+    pd.DataFrame(rows).to_csv(os.path.join(DATA, 'difficulty', f'{task}.csv'), index=False)
 
 
 def job_outcomes(task, label, seed):
@@ -187,8 +222,10 @@ def job_distance(task, label, seed):
 
 def job_her(task):
     """How often a sampled transition carries a reward of 0 (success), with the episode's own goal and with HER.
+
     Uses 100 episodes of random actions. HER as in surgrl/replay.py: with k = 4, 80% of the goals are replaced by the
-    place reached at a later step of the same episode, chosen uniformly from t+1 .. T."""
+    place reached at a later step of the same episode, chosen uniformly from t+1 .. T.
+    """
     _, make_env, _, _, run_episodes, _ = sim_imports()
     env = make_env(f'{task}-v0')
     thr = env.unwrapped.distance_threshold
@@ -207,7 +244,7 @@ def job_her(task):
 
 
 JOBS = dict(scene=job_scene, demo=job_demo, outcomes=job_outcomes, noise=job_noise,
-            distance=job_distance, her=job_her)
+            distance=job_distance, her=job_her, difficulty=job_difficulty)
 
 
 def job_list():
@@ -216,7 +253,8 @@ def job_list():
     for label in ('expert', 'copy', 'best_copy', 'after_rl'):
         for seed in ([0] if label == 'expert' else SEEDS):
             for kind in ('action', 'observation'):
-                jobs.append((f'noise/NeedlePick_{label}_seed{seed}_{kind}.csv', ['noise', 'NeedlePick', label, seed, kind]))
+                jobs.append((f'noise/NeedlePick_{label}_seed{seed}_{kind}.csv',
+                             ['noise', 'NeedlePick', label, seed, kind]))
     for label in ('expert', 'copy', 'best_copy', 'before_rl', 'after_rl'):
         for seed in ([0] if label == 'expert' else SEEDS):
             jobs.append((f'outcomes/NeedlePick_{label}_seed{seed}.csv', ['outcomes', 'NeedlePick', label, seed]))
@@ -226,13 +264,20 @@ def job_list():
     for task in ('NeedleReach', 'NeedlePick'):
         jobs.append((f'her/{task}.csv', ['her', task]))
         jobs.append((f'demo/{task}.json', ['demo', task]))
-    for task in TASKS:
+    for task in ALL_TASKS:
         jobs.append((f'scenes/{task}.png', ['scene', task]))
+        jobs.append((f'difficulty/{task}.csv', ['difficulty', task]))
     return jobs
 
 
 def run_jobs(fresh, workers):
-    for sub in ('scenes', 'demo', 'outcomes', 'noise', 'distance', 'her'):
+    """Run the simulator tests whose output file is missing, several processes at a time.
+
+    Args:
+        fresh: Run every test again, even if its file exists.
+        workers: Number of processes at the same time.
+    """
+    for sub in ('scenes', 'demo', 'outcomes', 'noise', 'distance', 'her', 'difficulty'):
         os.makedirs(os.path.join(DATA, sub), exist_ok=True)
     todo = [job for out, job in job_list() if fresh or not os.path.exists(os.path.join(DATA, out))]
     if not todo:
@@ -254,6 +299,7 @@ def run_jobs(fresh, workers):
 # ---------------------------------------------------------------------------------------------------------------
 
 def exam(task):
+    """The final exam of a task: results/<task>/final_eval.csv, one row per episode."""
     return pd.read_csv(os.path.join('results', task, 'final_eval.csv'))
 
 
@@ -264,6 +310,18 @@ def exam_success(task, tag):
 
 
 def saved(kind, pattern):
+    """Concatenate the saved test results assets/report/<kind>/<pattern>.
+
+    Args:
+        kind: Sub-folder, e.g. 'outcomes'.
+        pattern: File pattern inside it.
+
+    Returns:
+        One DataFrame.
+
+    Raises:
+        SystemExit: If no file matches (the tests have not been run yet).
+    """
     import glob
     files = sorted(glob.glob(os.path.join(DATA, kind, pattern)))
     if not files:
@@ -272,12 +330,16 @@ def saved(kind, pattern):
 
 
 def outcomes(label, task='NeedlePick'):
+    """The saved 100-scene test of a robot, with how far it got in each scene, for every seed."""
     return saved('outcomes', f'{task}_{label}_seed*.csv')
 
 
 def progress(task, tag):
-    """Small-test success (%) during training for every run of a method. The x axis is environment steps for RL
-    and training updates for copying (which takes no environment steps), in thousands."""
+    """Small-test success (%) during training for every run of a method.
+
+    The x axis is environment steps for RL and training updates for copying (which takes no environment steps), in
+    thousands.
+    """
     runs = [pd.read_csv(os.path.join('results', task, tag, f'seed{s}', 'progress.csv')) for s in SEEDS]
     n = min(len(r) for r in runs)
     runs = [r.iloc[:n] for r in runs]
@@ -286,6 +348,7 @@ def progress(task, tag):
 
 
 def config(task, tag):
+    """The config.json of seed 0 of a method, as a dict."""
     with open(os.path.join('results', task, tag, 'seed0', 'config.json')) as f:
         return json.load(f)
 
@@ -325,6 +388,12 @@ plt.rcParams.update({
 
 
 def save(fig, name):
+    """Save a figure in assets/report/figures/ as PDF and PNG, and close it.
+
+    Args:
+        fig: The figure.
+        name: File name without extension.
+    """
     os.makedirs(OUT, exist_ok=True)
     for ext in ('pdf', 'png'):
         fig.savefig(os.path.join(OUT, f'{name}.{ext}'))
@@ -333,10 +402,12 @@ def save(fig, name):
 
 
 def mm(v):
+    """A distance in millimetres as text, with one decimal below 10 mm."""
     return f'{v:.1f} mm' if v < 10 else f'{v:.0f} mm'
 
 
 def no_grid_y(ax):
+    """Remove the horizontal grid lines and the y ticks (for bar charts with names on the y axis)."""
     ax.grid(axis='y', visible=False)
     ax.tick_params(axis='y', length=0)
 
@@ -372,6 +443,15 @@ def seed_lines(ax, x, Y, colour):
 
 
 def picture(ax, path, title=None, mark=None, note=None):
+    """Show an image on an axes, with a frame, an optional title, a tick or cross, and a note below.
+
+    Args:
+        ax: The axes.
+        path: Image file.
+        title: Title above the picture.
+        mark: True for a tick (success), False for a cross, None for nothing.
+        note: Text below the picture.
+    """
     from PIL import Image
     ax.imshow(Image.open(path))
     ax.set_xticks([])
@@ -391,7 +471,8 @@ def picture(ax, path, title=None, mark=None, note=None):
 
 
 NAMES = {'untrained': 'Before learning', 'trained': 'After learning', 'pick_untrained': 'Before learning',
-         'before_rl': 'After copying', 'after_rl': 'After RL', 'copy': 'Copying', 'best_copy': 'Copying + clock + decay',
+         'before_rl': 'After copying', 'after_rl': 'After RL', 'copy': 'Copying',
+         'best_copy': 'Copying + clock + decay',
          'expert': 'Scripted expert', 'random': 'Random actions'}
 
 
@@ -400,16 +481,77 @@ NAMES = {'untrained': 'Before learning', 'trained': 'After learning', 'pick_untr
 # ---------------------------------------------------------------------------------------------------------------
 
 def fig01_tasks():
-    """The two tasks: the start of test scene 1."""
-    text = {'NeedleReach': 'move the tool tip to the red ball',
-            'NeedlePick': 'pick up the needle and carry it to the red ball'}
-    fig, axes = plt.subplots(1, 2, figsize=(W, 2.35))
-    for ax, task in zip(axes, TASKS):
+    """The four SurRoL tasks with the PSM arm, at the start of test scene 1: the two we solve and the future work."""
+    text = {'NeedleReach': 'move the tool tip\nto the red ball',
+            'NeedlePick': 'pick up the needle and\ncarry it to the red ball',
+            'GauzeRetrieve': 'the same with a gauze\n(future work)',
+            'PegTransfer': 'move the red block to the\nmarked peg (future work)'}
+    fig, axes = plt.subplots(1, 4, figsize=(W, 1.38))
+    for ax, task in zip(axes, ALL_TASKS):
         picture(ax, os.path.join(DATA, 'scenes', f'{task}.png'), task, note=text[task])
     save(fig, 'fig01_tasks')
 
 
+def fig05_difficulty():
+    """Fig. 5: how hard the tasks are: closest approach and success of random and expert actions, Q-table size."""
+    d = pd.concat([pd.read_csv(os.path.join(DATA, 'difficulty', f'{t}.csv')) for t in ALL_TASKS])
+    fig, axes = plt.subplots(1, 3, figsize=(W, 1.65), gridspec_kw=dict(width_ratios=[1.45, 0.85, 1.05]))
+    ax = axes[0]
+    for k, task in enumerate(ALL_TASKS):
+        for policy, colour, dy in (('expert', DARK, 0.17), ('random', ORANGE, -0.17)):
+            mm_ = d[(d.task == task) & (d.policy == policy)].min_dist.values * 1000 / 5  # simulator units -> mm
+            y = k + dy + np.random.default_rng(k).uniform(-0.09, 0.09, len(mm_))
+            ax.scatter(np.maximum(mm_, 0.03), y, s=3, color=colour, alpha=0.6, linewidth=0)
+    ax.axvline(5, color=INK2, ls='--', lw=0.7)
+    ax.text(5.6, len(ALL_TASKS) - 0.55, '5 mm', fontsize=5.4, color=INK2)
+    ax.text(0.3, -0.75, 'scripted expert', fontsize=5.6, color=DARK, ha='center')
+    ax.text(40, -0.75, 'random actions', fontsize=5.6, color=ORANGE, ha='center')
+    ax.set_xscale('log')
+    ax.set_yticks(range(len(ALL_TASKS)), ALL_TASKS)
+    ax.set_ylim(len(ALL_TASKS) - 0.5, -1.0)
+    no_grid_y(ax)
+    ax.set_xlabel('Closest distance to the goal in an episode (mm)')
+    ax.set_title('(a) Closest approach to the goal')
+
+    ax = axes[1]
+    for k, task in enumerate(ALL_TASKS):
+        for policy, colour, dy in (('expert', DARK, 0.17), ('random', ORANGE, -0.17)):
+            v = d[(d.task == task) & (d.policy == policy)].final_success.mean() * 100
+            ax.barh(k + dy, v, height=0.3, color=colour)
+            ax.text(v + 3, k + dy, f'{v:.0f}%', va='center', fontsize=5.4)
+    ax.set_yticks(range(len(ALL_TASKS)), [])
+    ax.set_ylim(len(ALL_TASKS) - 0.5, -1.0)
+    ax.set_xlim(0, 130)
+    ax.set_xticks([0, 50, 100])
+    no_grid_y(ax)
+    ax.set_xlabel('Success (%)')
+    ax.set_title('(b) Success')
+
+    ax = axes[2]  # a table needs bins ** (state + goal + action dimensions) entries
+    bins = np.arange(2, 21)
+    ax.plot(bins, 15 * np.log10(bins), color=BLUE, label='NeedleReach (15 dims)')
+    ax.plot(bins, 27 * np.log10(bins), color=ORANGE, label='the other three (27 dims)')
+    ax.axhline(np.log10(16e9 / 4), color=INK2, ls='--', lw=0.7)  # 16 GB of 4-byte entries
+    ax.text(20, np.log10(16e9 / 4) + 0.6, '16 GB of memory', ha='right', fontsize=5.4, color=INK2)
+    ax.set_xticks([2, 5, 10, 15, 20])
+    ax.set_xlabel('Bins per dimension')
+    ax.set_ylabel('Table entries (log$_{10}$)')
+    ax.set_title('(c) Size of a Q-table')
+    ax.legend(loc='upper left', title='state + goal + action', title_fontsize=5.6)
+    save(fig, 'fig05_difficulty')
+
+
 def demo_distance(ax, demo, labels, colours, styles, ylabel):
+    """Distance to the ball at every step of the demo scene, one line per robot.
+
+    Args:
+        ax: The axes.
+        demo: The demo dict saved by job_demo.
+        labels: Robots to draw.
+        colours: One colour per robot.
+        styles: One line style per robot.
+        ylabel: Label of the y axis.
+    """
     for label, colour, ls in zip(labels, colours, styles):
         dist = demo['robots'][label]['dist']
         ax.plot(range(len(dist)), dist, color=colour, ls=ls, label=NAMES[label], zorder=3 if ls != '-' else 2)
@@ -422,6 +564,7 @@ def demo_distance(ax, demo, labels, colours, styles, ylabel):
 
 
 def fig02_needlereach_demo():
+    """Fig. 2: NeedleReach, one test scene before and after learning."""
     with open(os.path.join(DATA, 'demo', 'NeedleReach.json')) as f:
         demo = json.load(f)
     fig, axes = plt.subplots(1, 3, figsize=(W, 1.5), gridspec_kw=dict(width_ratios=[1, 1, 1.05]))
@@ -436,6 +579,7 @@ def fig02_needlereach_demo():
 
 
 def fig03_needlepick_demo():
+    """Fig. 3: NeedlePick, one test scene before learning, after copying and after RL."""
     with open(os.path.join(DATA, 'demo', 'NeedlePick.json')) as f:
         demo = json.load(f)
     labels = ['pick_untrained', 'before_rl', 'after_rl']
@@ -454,6 +598,7 @@ def fig03_needlepick_demo():
 
 
 def fig04_needlepick_filmstrip():
+    """Fig. 4: four pictures of the final NeedlePick robot in one test scene."""
     with open(os.path.join(DATA, 'demo', 'NeedlePick.json')) as f:
         demo = json.load(f)
     film, dist = demo['film'], demo['robots']['after_rl']['dist']
@@ -466,11 +611,13 @@ def fig04_needlepick_filmstrip():
 
 
 def box(ax, x, y, w, h, text, fc='#ffffff', ec=LIGHT, size=6.0):
+    """Draw a rounded box with centred text on the method diagram (positions in inches)."""
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle='round,pad=0,rounding_size=0.06', fc=fc, ec=ec, lw=0.8))
     ax.text(x + w / 2, y + h / 2, text, ha='center', va='center', fontsize=size, color=INK, linespacing=1.3)
 
 
 def arrow(ax, a, b, colour=DARK):
+    """Draw an arrow from point a to point b on the method diagram."""
     ax.add_patch(FancyArrowPatch(a, b, arrowstyle='-|>', mutation_scale=7, color=colour, lw=0.8, shrinkA=0,
                                  shrinkB=0))
 
@@ -526,13 +673,15 @@ def fig06_method():
 
 
 def fig07_final_method_training():
+    """Fig. 7: the ramp of beta, success during RL, and each seed before and after RL."""
     cfg = config('NeedlePick', FINAL)
     x, Y, _ = progress('NeedlePick', FINAL)
     fig, axes = plt.subplots(1, 3, figsize=(W, 1.5), gridspec_kw=dict(width_ratios=[1, 1, 1.1]))
 
     ax = axes[0]
     steps = np.linspace(0, cfg['steps'], 301)
-    beta = cfg['residual_start'] + (cfg['residual'] - cfg['residual_start']) * np.clip(steps / cfg['residual_ramp'], 0, 1)
+    ramp = np.clip(steps / cfg['residual_ramp'], 0, 1)
+    beta = cfg['residual_start'] + (cfg['residual'] - cfg['residual_start']) * ramp
     ax.plot(steps / 1000, beta, color=BLUE)
     ax.set_ylim(0, 0.22)
     ax.set_xlabel('RL steps (thousands)')
@@ -568,6 +717,7 @@ def fig07_final_method_training():
 
 
 def fig08_needlereach_results():
+    """Fig. 8: NeedleReach learning curves, test success, tip-to-ball distance and the effect of HER."""
     fig, axes = plt.subplots(1, 4, figsize=(W, 1.6), gridspec_kw=dict(width_ratios=[1, 1.2, 1, 0.62]))
     ax = axes[0]
     for tag, name, colour, ls in [('TD3+HER', 'TD3 + HER', BLUE, '-'), ('DDPG+HER', 'DDPG + HER', PURPLE, '-'),
@@ -627,12 +777,14 @@ OUTCOME_PARTS = [('success', 'success', BLUE), ('lifted', 'lifted, missed', '#7f
 
 
 def outcome_shares(d):
+    """Share (%) of test scenes in each outcome: success, lifted but missed, closed but not lifted, never closed."""
     ok = d.success == 1
     return dict(success=ok.mean() * 100, lifted=(d.lifted & ~ok).mean() * 100,
                 closed=(~d.lifted & ~ok & d.closed).mean() * 100, never=(~d.lifted & ~ok & ~d.closed).mean() * 100)
 
 
 def fig09_needlepick_results():
+    """Fig. 9: NeedlePick learning curves, test success and how far each robot gets."""
     fig, axes = plt.subplots(1, 3, figsize=(W, 1.7), gridspec_kw=dict(width_ratios=[0.95, 1.2, 1.35]))
     ax = axes[0]
     x, Y, _ = progress('NeedlePick', 'TD3+HER')
@@ -654,7 +806,8 @@ def fig09_needlepick_results():
                    ('Scripted expert', exam_success('NeedlePick', 'Scripted expert'), DARK)])
     axes[1].set_title('(b) Test success')
 
-    ax = axes[2]  # what happens in each test scene, in order: never closes the jaw / closes it / lifts the needle / success
+    # what happens in each test scene, in order: never closes the jaw / closes it / lifts the needle / success
+    ax = axes[2]
     groups = [('Copying only', 'copy'), ('Final, before RL', 'before_rl'), ('Final method', 'after_rl')]
     for k, (_, label) in enumerate(groups):
         shares, left = outcome_shares(outcomes(label)), 0
@@ -679,6 +832,7 @@ def fig09_needlepick_results():
 
 
 def fig10_needlepick_alternatives():
+    """Fig. 10: the copying and RL variants we tried, and how fast each robot gets the needle to the ball."""
     fig, axes = plt.subplots(1, 3, figsize=(W, 1.55), gridspec_kw=dict(width_ratios=[0.9, 1.25, 1.15]))
     bars(axes[0], [('Copying', exam_success('NeedlePick', COPY), ORANGE),
                    ('+ decay', exam_success('NeedlePick', 'BC-100demos+LRDecay'), ORANGE),
@@ -711,6 +865,7 @@ def fig10_needlepick_alternatives():
 
 
 def fig11_robustness():
+    """Fig. 11: test success with noise on the actions and on the sensors."""
     fig, axes = plt.subplots(1, 2, figsize=(W, 1.75))
     rows = [('expert', DARK, '-', 'Scripted expert'), ('copy', ORANGE, '--', 'Copying'),
             ('best_copy', ORANGE, '-', 'Copying + clock + decay'), ('after_rl', BLUE, '-', 'Final method')]
@@ -737,6 +892,17 @@ def fig11_robustness():
 
 
 def seed_panels(task, methods, name, xlabel, ylabel=VAL, legend_at=-1, legend_loc='lower right'):
+    """One panel per method with a thin line per seed and their mean.
+
+    Args:
+        task: Task name.
+        methods: List of (title, results folder, colour).
+        name: File name of the figure.
+        xlabel: Label of the x axes.
+        ylabel: Label of the first y axis.
+        legend_at: Index of the panel with the legend.
+        legend_loc: Where the legend goes in that panel.
+    """
     fig, axes = plt.subplots(1, len(methods), figsize=(W, 1.45), sharey=True)
     for ax, (title, tag, colour), letter in zip(axes, methods, 'abcd'):
         x, Y, _ = progress(task, tag)
@@ -750,11 +916,13 @@ def seed_panels(task, methods, name, xlabel, ylabel=VAL, legend_at=-1, legend_lo
 
 
 def figA1_needlereach_runs():
+    """Fig. A1: every NeedleReach run."""
     seed_panels('NeedleReach', [('DDPG', 'DDPG', PURPLE), ('TD3', 'TD3', BLUE), ('DDPG + HER', 'DDPG+HER', PURPLE),
                                 ('TD3 + HER', 'TD3+HER', BLUE)], 'figA1_needlereach_runs', 'Env. steps (thousands)')
 
 
 def figA2_needlepick_runs():
+    """Fig. A2: every run of the NeedlePick RL variants."""
     # RL only (flat at 0) is already in Fig. 9(a)
     seed_panels('NeedlePick', [('DDPG + Q-filter', 'DDPG+HER+Demo100+QF-BC', PURPLE),
                                ('TD3 + Q-filter + warm-up', 'TD3+HER+Demo100+QF-BC+WarmUp', PURPLE),
@@ -763,16 +931,19 @@ def figA2_needlepick_runs():
 
 
 def figA3_copying_runs():
+    """Fig. A3: every run of the copying variants."""
     seed_panels('NeedlePick', [('Copying', COPY, ORANGE), ('+ decay', 'BC-100demos+LRDecay', ORANGE),
                                ('+ clock', 'BC-100demos+Clock', ORANGE), ('+ clock + decay', BEST_COPY, ORANGE)],
                 'figA3_needlepick_copying_runs', 'Updates (thousands)')
 
 
 def figA4_final_training_signals():
+    """Fig. A4: practice success, critic loss and mean Q-value of the final method during RL."""
     _, _, runs = progress('NeedlePick', FINAL)
     fig, axes = plt.subplots(1, 3, figsize=(W, 1.4))
     for ax, col, title, letter in ((axes[0], 'train_success', 'Practice episodes', 'a'),
-                                   (axes[1], 'critic_loss', 'Critic loss', 'b'), (axes[2], 'q_mean', 'Mean Q-value', 'c')):
+                                   (axes[1], 'critic_loss', 'Critic loss', 'b'),
+                                   (axes[2], 'q_mean', 'Mean Q-value', 'c')):
         Y = np.array([r[col].values for r in runs]) * (100 if col == 'train_success' else 1)
         seed_lines(ax, runs[0].env_steps / 1000, Y, BLUE)
         ax.set_xlim(0, None)
@@ -784,13 +955,39 @@ def figA4_final_training_signals():
     save(fig, 'figA4_final_method_training_signals')
 
 
+def fig12_ablations():
+    """Fig. 12: the final method with one part changed at a time (results/ablations/, 3 seeds each)."""
+    d = pd.read_csv(os.path.join('results', 'ablations', 'NeedlePick', 'final_eval.csv'))
+
+    def success(tag):
+        return d[d.tag == tag].groupby('seed').success.mean().values * 100
+
+    fig, ax = plt.subplots(figsize=(W, 2.1))
+    bars(ax, [('Final method (5 seeds)', exam_success('NeedlePick', FINAL), BLUE),
+              ('No ramp (β = 0.2 from the start)', success('NoRamp'), LIGHT_BLUE),
+              ('β grows to 0.1', success('Beta0.1'), LIGHT_BLUE),
+              ('β grows to 0.4', success('Beta0.4'), LIGHT_BLUE),
+              ('50 demonstrations', success('Demos50'), LIGHT_BLUE),
+              ('25 demonstrations', success('Demos25'), LIGHT_BLUE),
+              ('No HER', success('NoHER'), LIGHT_BLUE),
+              ('DDPG instead of TD3', success('DDPG'), PURPLE),
+              ('Training noise 0.2 + 30% random', success('TrainNoise'), LIGHT_BLUE)])
+    copying = exam_success('NeedlePick', COPY).mean()
+    ax.axvline(copying, color=ORANGE, ls=':', lw=1)
+    ax.text(copying + 1.5, 8.45, f'copying only ({copying:.0f}%)', fontsize=5.4, color=ORANGE, va='center')
+    ax.set_title('Ablations of the final method')
+    save(fig, 'fig12_ablations')
+
+
 FIGURES = [fig01_tasks, fig02_needlereach_demo, fig03_needlepick_demo, fig04_needlepick_filmstrip,
-           fig06_method, fig07_final_method_training, fig08_needlereach_results, fig09_needlepick_results,
-           fig10_needlepick_alternatives, fig11_robustness, figA1_needlereach_runs,
+           fig05_difficulty, fig06_method, fig07_final_method_training, fig08_needlereach_results,
+           fig09_needlepick_results, fig10_needlepick_alternatives, fig11_robustness, fig12_ablations,
+           figA1_needlereach_runs,
            figA2_needlepick_runs, figA3_copying_runs, figA4_final_training_signals]
 
 
 def main():
+    """Run the missing simulator tests, then draw the figures."""
     p = argparse.ArgumentParser()
     p.add_argument('--only', nargs='+', default=None, help='figure numbers, e.g. 01 09 A1')
     p.add_argument('--fresh', action='store_true', help='run the saved tests in assets/report/ again')

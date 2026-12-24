@@ -5,8 +5,13 @@ third_party/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
 
-# Jupyter notebook outputs
+# training runs of the notebooks, logs of the reproduce scripts, and your own runs (--out runs/...)
 notebook_runs/
 logs/
 runs/
+# written in make_video_agent for clip to clip generation
+videos/
+figures/frames/

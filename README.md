@@ -15,6 +15,9 @@ We teach it two tasks from SurRoL. The second one is much harder than the first:
 
 Two more SurRoL tasks are left for [future work](#future-work).
 
+The video [assets/agent_demo.mp4](assets/agent_demo.mp4) (one minute) shows the robots before and after learning, on test scenes
+they never saw in training.
+
 ## Words used in this README
 
 - **Reinforcement learning (RL).** The robot tries actions, gets a score, and slowly learns which actions
@@ -125,8 +128,38 @@ practice never picks up the needle, so even HER has nothing useful to learn from
 The clock and learning-rate decay help a robot that only copies. The final method uses neither: the clock makes
 RL worse, and we only tested decay with copying. Their code lives in `surgrl/experiments/`.
 
-The full results, with p-values, noise tests and training times, are in
-[results/summary/results_summary.pdf](results/summary/results_summary.pdf).
+### Ablations: which parts of the final method matter
+
+To check that each part of the final method earns its place, we trained it again with one part changed at a time
+(3 seeds each, the same 100-episode exam). The runs are in `results/ablations/NeedlePick/`.
+
+![Ablations of the final method](assets/report/figures/fig12_ablations.png)
+
+| Change to the final method | Exam success | Steps away (of 50) |
+|---|---|---|
+| None (the final method, 5 seeds) | **94%** | 28.3 |
+| No ramp: the correction can be 0.2 from the first step | 92% | 29.0 |
+| The correction grows to 0.1 instead of 0.2 | 85% | 34.6 |
+| The correction grows to 0.4 instead of 0.2 | 87% | 26.0 |
+| 50 demonstrations instead of 100 | 92% | 29.4 |
+| 25 demonstrations instead of 100 | 80% | 34.2 |
+| No HER | 78% | 35.5 |
+| DDPG instead of TD3 | 68% | 32.5 |
+| The exploration of NeedleReach (noise 0.2 and 30% random actions) | 7% | 48.5 |
+
+- **Gentle practice is the biggest single factor.** With the clumsy exploration that was harmless on NeedleReach,
+  the robot falls to 7%, which is the same failure we saw with the Q-filter and test in `needle_pick.ipynb` (step 5.2).
+- **TD3 and HER still matter** once there are demonstrations: DDPG loses 26 points and dropping HER loses 17.
+- **0.2 is the right size for the correction.** At 0.1 it is too small to fix the copied grasp, while at 0.4 the
+  robot is faster when it works (26 steps away) but less reliable. The ramp adds about 3 points on top.
+- **Half the demonstrations are almost enough** (92% with 50), but with 25 the copy it starts from is too poor.
+
+With 3 seeds per ablation the smallest possible p-value against the 5 seeds of the final method is 0.036, so these
+show the size of each effect rather than prove small ones.
+
+The full results, with confidence intervals, p-values, the noise tests, the ablations and training times, are in
+[results/summary/results_summary.md](results/summary/results_summary.md). `scripts/make_results_summary.py` writes
+it, and its data, from the files in `results/` and `assets/report/`.
 
 ## Repository layout
 
@@ -139,13 +172,16 @@ surgrl/                 our RL code, written from scratch in PyTorch
   envs.py               creates the SurRoL tasks as Gymnasium environments
   train.py              training (command line)
   evaluate.py           final exam, noise tests, trajectories and videos (command line)
-  stats.py, viz.py      statistics and plotting helpers
+  stats.py              statistics: confidence intervals, p-values, probability of improvement
+  viz.py                helpers for the notebooks (learning curves, side-by-side animations)
   experiments/          methods we tried that did not make it into the final method
+tests/                  unit tests (python -m pytest)
 surrol/                 the SurRoL simulator, ported to Python 3.11 and Gymnasium (MIT licence)
 needle_reach.ipynb      NeedleReach, step by step
 needle_pick.ipynb       NeedlePick, step by step, from the first failure to the final method
 results/                trained robots, learning curves and exam results, one folder per task
-  summary/              summary of all results (results_summary.pdf), with its figures and data
+  ablations/            the final method with one part changed at a time (3 seeds each)
+  summary/              summary of all results (results_summary.md), with its data
 scripts/                scripts that rebuild the training results, the exams and the figures
 figures/                figures used in this README
 assets/                 the agent demo video and the material for the report
@@ -174,9 +210,12 @@ python -m surgrl.evaluate final --env NeedleReach-v0
 python -m surgrl.experiments.evaluate final --env NeedlePick-v0    # also loads the robots with a clock
 ```
 
-On a different computer the numbers can change slightly. When we repeated the NeedleReach exam on a second computer,
-every success rate stayed the same, but the final distance changed in some failed episodes. NeedlePick depends on
-contact between the jaw and the needle, so its success rates may move a little too.
+On a different computer the numbers can change slightly. Every run is seeded (NumPy, PyTorch and the simulator), and
+on the same computer the exam gives the same result every time: when we ran the exam of the ablations a second time,
+all 24 scores came out identical. PyBullet's physics is not bit-for-bit the same across processors and library builds,
+however. When we repeated the NeedleReach exam on a second computer every success rate stayed the same, but the
+final distance changed in some failed episodes, and NeedlePick depends on contact between the jaw and the needle, so
+its success rates may move by a point or two per seed.
 
 **Rebuild all results.** Each script trains every method of its task with 5 seeds, then runs the final exam.
 Runs that already exist in `results/` are skipped, so a stopped script can be started again. To train a run again,
@@ -186,8 +225,11 @@ delete its folder first. `--dry-run` prints the commands without running them.
 python scripts/reproduce_needle_reach.py --workers 4                    # 4 methods x 5 seeds
 python scripts/reproduce_needle_pick.py --workers 4                     # final method, baselines and experiments
 python scripts/reproduce_needle_pick.py --workers 4 --no-experiments    # final method and baselines only
+python scripts/reproduce_ablations.py --workers 4                       # 8 ablations x 3 seeds, then their exam
 python scripts/make_readme_figures.py                                   # redraw the README figures
 python scripts/make_report_figures.py                                   # redraw the report figures in assets/report/figures/
+python scripts/make_results_summary.py                                  # rewrite results/summary/
+python scripts/make_agent_video.py --workers 4                         # record the robots again and rebuild assets/agent_demo.mp4
 ```
 
 `--workers` is the number of runs trained at the same time. On one core of an Intel Core Ultra 7 265K, one
@@ -214,6 +256,13 @@ python -m surgrl.evaluate video --env NeedlePick-v0 --tag TD3+HER+Demo100+WarmUp
 The first command adds noise to what the robot sees or to its actions, at several strengths, and writes
 `results/NeedlePick/robustness.csv`. The second writes `videos/NeedlePick_before_after.mp4` and saves some of the
 frames in `figures/frames/`.
+
+**Run the tests.** They check HER, the input normalisation, the residual policy, the statistics and the command line,
+and train two tiny runs (about 15 seconds in total):
+
+```bash
+python -m pytest
+```
 
 **Open the notebooks.** `needle_reach.ipynb` and `needle_pick.ipynb` go through each task step by step. Start Jupyter
 from the main folder, so the notebooks can import `surgrl/`:
